@@ -21,7 +21,7 @@ inclusive com alerta automático de estoque baixo.
 ## 2. Arquitetura (Front + Back + Banco de Dados)
 
 ```
-blood-donation-system/
+Doacerto-api/
 ├── backend/              # API em Python (FastAPI)
 │   ├── main.py           # Rotas da API
 │   ├── models.py         # Modelos do banco (SQLAlchemy)
@@ -66,11 +66,9 @@ Conta de administrador criada automaticamente na primeira execução:
 - **E-mail:** `admin@hemocentro.com`
 - **Senha:** `admin123`
 
-
-
 ## 4. Como rodar o back-end
 
-Pré-requisitos: Python 3.11 ou 3.12(testado no 3.11).
+Pré-requisitos: Python 3.11 ou 3.12 (testado no 3.11).
 
 ```bash
 cd backend
@@ -119,7 +117,7 @@ das extensões listadas em `.vscode/extensions.json`:
 | Pylance | Autocompletar e checagem de tipos no back-end |
 | Black Formatter | Formatação automática do código Python |
 | REST Client | Testar os endpoints da API direto do VS Code |
-| SQLite Viewer | Visualizar o conteúdo do arquivo Doacerto-api/ |
+| SQLite Viewer | Visualizar o conteúdo do banco `blood_donation.db` |
 | Live Server | Rodar o front-end com recarregamento automático |
 | Prettier | Formatação automática de HTML/CSS/JS |
 | ESLint | Checagem de qualidade do JavaScript |
