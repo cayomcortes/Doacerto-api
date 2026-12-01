@@ -1,110 +1,109 @@
-requireAuth();
+exigirLogin();
 
-const statusLabels = {
-  scheduled: "Agendado",
-  completed: "Concluído",
-  canceled: "Cancelado",
+const rotulosStatus = {
+  agendado: "Agendado",
+  concluido: "Concluído",
+  cancelado: "Cancelado",
 };
 
-function logout() {
-  clearToken();
+function sair() {
+  limparToken();
   window.location.href = "index.html";
 }
 
-function fmtDate(iso) {
-  const d = new Date(iso);
-  return d.toLocaleString("pt-BR");
+function formatarData(iso) {
+  return new Date(iso).toLocaleString("pt-BR");
 }
 
-async function loadProfile() {
+async function carregarPerfil() {
   try {
-    const me = await apiFetch("/auth/me");
-    document.getElementById("profileInfo").innerHTML = `
-      <strong>${me.full_name}</strong> — ${me.email}<br/>
-      Tipo sanguíneo: <strong>${me.blood_type || "não informado"}</strong><br/>
-      Última doação: ${me.last_donation_date || "nenhuma registrada ainda"}
+    const perfil = await requisicaoApi("/auth/perfil");
+    document.getElementById("infoPerfil").innerHTML = `
+      <strong>${perfil.nome_completo}</strong> — ${perfil.email}<br/>
+      Tipo sanguíneo: <strong>${perfil.tipo_sanguineo || "não informado"}</strong><br/>
+      Última doação: ${perfil.data_ultima_doacao || "nenhuma registrada ainda"}
     `;
   } catch (e) {
-    document.getElementById("profileInfo").textContent = e.message;
+    document.getElementById("infoPerfil").textContent = e.message;
   }
 }
 
-async function loadAppointments() {
-  const tbody = document.getElementById("apptTableBody");
+async function carregarAgendamentos() {
+  const corpo = document.getElementById("corpoTabelaAgendamentos");
   try {
-    const appts = await apiFetch("/appointments/me");
-    if (appts.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4">Você ainda não tem agendamentos.</td></tr>';
+    const agendamentos = await requisicaoApi("/agendamentos/meus");
+    if (agendamentos.length === 0) {
+      corpo.innerHTML = '<tr><td colspan="4">Você ainda não tem agendamentos.</td></tr>';
       return;
     }
-    tbody.innerHTML = appts
+    corpo.innerHTML = agendamentos
       .map(
         (a) => `
       <tr>
-        <td>${fmtDate(a.scheduled_datetime)}</td>
-        <td>${a.location}</td>
-        <td><span class="badge ${a.status}">${statusLabels[a.status]}</span></td>
-        <td>${a.notes || "-"}</td>
+        <td>${formatarData(a.data_hora)}</td>
+        <td>${a.local}</td>
+        <td><span class="etiqueta ${a.status}">${rotulosStatus[a.status]}</span></td>
+        <td>${a.observacoes || "-"}</td>
       </tr>`
       )
       .join("");
   } catch (e) {
-    tbody.innerHTML = `<tr><td colspan="4">${e.message}</td></tr>`;
+    corpo.innerHTML = `<tr><td colspan="4">${e.message}</td></tr>`;
   }
 }
 
-async function loadInventory() {
-  const tbody = document.getElementById("inventoryTableBody");
+async function carregarEstoque() {
+  const corpo = document.getElementById("corpoTabelaEstoque");
   try {
-    const items = await apiFetch("/inventory");
-    tbody.innerHTML = items
+    const itens = await requisicaoApi("/estoque");
+    corpo.innerHTML = itens
       .map((i) => {
-        const low = i.units_available < i.min_threshold;
+        const baixo = i.unidades_disponiveis < i.minimo;
         return `<tr>
-          <td>${i.blood_type}</td>
-          <td>${i.units_available}</td>
-          <td><span class="badge ${low ? "low" : "ok"}">${low ? "Estoque baixo" : "Normal"}</span></td>
+          <td>${i.tipo_sanguineo}</td>
+          <td>${i.unidades_disponiveis}</td>
+          <td><span class="etiqueta ${baixo ? "baixo" : "normal"}">${baixo ? "Estoque baixo" : "Normal"}</span></td>
         </tr>`;
       })
       .join("");
   } catch (e) {
-    tbody.innerHTML = `<tr><td colspan="3">${e.message}</td></tr>`;
+    corpo.innerHTML = `<tr><td colspan="3">${e.message}</td></tr>`;
   }
 }
 
-async function scheduleAppointment() {
-  const dt = document.getElementById("apptDatetime").value;
-  const location = document.getElementById("apptLocation").value.trim();
-  const notes = document.getElementById("apptNotes").value.trim();
-  const errEl = document.getElementById("apptError");
-  const okEl = document.getElementById("apptSuccess");
-  errEl.textContent = "";
-  okEl.textContent = "";
+async function agendarDoacao() {
+  const dataHora = document.getElementById("agDataHora").value;
+  const local = document.getElementById("agLocal").value.trim();
+  const observacoes = document.getElementById("agObservacoes").value.trim();
+  const elErro = document.getElementById("erroAgendamento");
+  const elSucesso = document.getElementById("sucessoAgendamento");
+  elErro.textContent = "";
+  elSucesso.textContent = "";
 
-  if (!dt || !location) {
-    errEl.textContent = "Informe data/horário e local.";
+  if (!dataHora || !local) {
+    elErro.textContent = "Informe data/horário e local.";
     return;
   }
 
   try {
-    await apiFetch("/appointments", {
+    await requisicaoApi("/agendamentos", {
       method: "POST",
       body: JSON.stringify({
-        scheduled_datetime: new Date(dt).toISOString(),
-        location,
-        notes,
+        data_hora: new Date(dataHora).toISOString(),
+        local,
+        observacoes,
       }),
     });
-    okEl.textContent = "Agendamento realizado com sucesso!";
-    document.getElementById("apptDatetime").value = "";
-    document.getElementById("apptLocation").value = "";
-    document.getElementById("apptNotes").value = "";
-    loadAppointments();
+    elSucesso.textContent = "Agendamento realizado com sucesso!";
+    document.getElementById("agDataHora").value = "";
+    document.getElementById("agLocal").value = "";
+    document.getElementById("agObservacoes").value = "";
+    carregarAgendamentos();
   } catch (e) {
-    errEl.textContent = e.message;
+    elErro.textContent = e.message;
   }
 }
 
-loadProfile();
-loadAppointments();
-loadInventory();
+carregarPerfil();
+carregarAgendamentos();
+carregarEstoque();

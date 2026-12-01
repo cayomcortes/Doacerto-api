@@ -1,65 +1,66 @@
-function toggleForms() {
-  const login = document.getElementById("loginCard");
-  const register = document.getElementById("registerCard");
+function alternarFormularios() {
+  const login = document.getElementById("cartaoLogin");
+  const cadastro = document.getElementById("cartaoCadastro");
   login.style.display = login.style.display === "none" ? "block" : "none";
-  register.style.display = register.style.display === "none" ? "block" : "none";
+  cadastro.style.display = cadastro.style.display === "none" ? "block" : "none";
 }
 
-async function doLogin() {
-  const email = document.getElementById("loginEmail").value.trim();
-  const password = document.getElementById("loginPassword").value;
-  const errEl = document.getElementById("loginError");
-  errEl.textContent = "";
+async function entrar() {
+  const email = document.getElementById("emailLogin").value.trim();
+  const senha = document.getElementById("senhaLogin").value;
+  const elErro = document.getElementById("erroLogin");
+  elErro.textContent = "";
 
-  if (!email || !password) {
-    errEl.textContent = "Preencha e-mail e senha.";
+  if (!email || !senha) {
+    elErro.textContent = "Preencha e-mail e senha.";
     return;
   }
 
   try {
-    const body = new URLSearchParams();
-    body.append("username", email);
-    body.append("password", password);
+    // O formulário de login do FastAPI exige os nomes "username" e "password".
+    const corpo = new URLSearchParams();
+    corpo.append("username", email);
+    corpo.append("password", senha);
 
-    const data = await apiFetch("/auth/login", { method: "POST", body });
-    setToken(data.access_token);
+    const dados = await requisicaoApi("/auth/login", { method: "POST", body: corpo });
+    salvarToken(dados.access_token);
 
-    const me = await apiFetch("/auth/me");
-    if (me.role === "admin") {
+    const perfil = await requisicaoApi("/auth/perfil");
+    if (perfil.perfil === "admin") {
       window.location.href = "admin.html";
     } else {
       window.location.href = "dashboard.html";
     }
   } catch (e) {
-    errEl.textContent = e.message;
+    elErro.textContent = e.message;
   }
 }
 
-async function doRegister() {
-  const full_name = document.getElementById("regName").value.trim();
-  const email = document.getElementById("regEmail").value.trim();
-  const password = document.getElementById("regPassword").value;
-  const phone = document.getElementById("regPhone").value.trim();
-  const blood_type = document.getElementById("regBloodType").value || null;
+async function cadastrar() {
+  const nome_completo = document.getElementById("cadNome").value.trim();
+  const email = document.getElementById("cadEmail").value.trim();
+  const senha = document.getElementById("cadSenha").value;
+  const telefone = document.getElementById("cadTelefone").value.trim();
+  const tipo_sanguineo = document.getElementById("cadTipoSanguineo").value || null;
 
-  const errEl = document.getElementById("registerError");
-  const okEl = document.getElementById("registerSuccess");
-  errEl.textContent = "";
-  okEl.textContent = "";
+  const elErro = document.getElementById("erroCadastro");
+  const elSucesso = document.getElementById("sucessoCadastro");
+  elErro.textContent = "";
+  elSucesso.textContent = "";
 
-  if (!full_name || !email || !password) {
-    errEl.textContent = "Nome, e-mail e senha são obrigatórios.";
+  if (!nome_completo || !email || !senha) {
+    elErro.textContent = "Nome, e-mail e senha são obrigatórios.";
     return;
   }
 
   try {
-    await apiFetch("/auth/register", {
+    await requisicaoApi("/auth/cadastro", {
       method: "POST",
-      body: JSON.stringify({ full_name, email, password, phone, blood_type }),
+      body: JSON.stringify({ nome_completo, email, senha, telefone, tipo_sanguineo }),
     });
-    okEl.textContent = "Cadastro realizado! Faça login para continuar.";
-    setTimeout(toggleForms, 1200);
+    elSucesso.textContent = "Cadastro realizado! Faça login para continuar.";
+    setTimeout(alternarFormularios, 1200);
   } catch (e) {
-    errEl.textContent = e.message;
+    elErro.textContent = e.message;
   }
 }

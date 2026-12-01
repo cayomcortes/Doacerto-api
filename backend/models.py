@@ -7,63 +7,63 @@ from sqlalchemy.orm import relationship
 from database import Base
 
 
-class BloodType(str, enum.Enum):
-    A_POS = "A+"
-    A_NEG = "A-"
-    B_POS = "B+"
-    B_NEG = "B-"
-    AB_POS = "AB+"
-    AB_NEG = "AB-"
-    O_POS = "O+"
-    O_NEG = "O-"
+class TipoSanguineo(str, enum.Enum):
+    A_POSITIVO = "A+"
+    A_NEGATIVO = "A-"
+    B_POSITIVO = "B+"
+    B_NEGATIVO = "B-"
+    AB_POSITIVO = "AB+"
+    AB_NEGATIVO = "AB-"
+    O_POSITIVO = "O+"
+    O_NEGATIVO = "O-"
 
 
-class UserRole(str, enum.Enum):
-    DONOR = "donor"
+class PerfilUsuario(str, enum.Enum):
+    DOADOR = "doador"
     ADMIN = "admin"
 
 
-class AppointmentStatus(str, enum.Enum):
-    SCHEDULED = "scheduled"
-    COMPLETED = "completed"
-    CANCELED = "canceled"
+class StatusAgendamento(str, enum.Enum):
+    AGENDADO = "agendado"
+    CONCLUIDO = "concluido"
+    CANCELADO = "cancelado"
 
 
-class User(Base):
-    __tablename__ = "users"
+class Usuario(Base):
+    __tablename__ = "usuarios"
 
     id = Column(Integer, primary_key=True, index=True)
-    full_name = Column(String, nullable=False)
+    nome_completo = Column(String, nullable=False)
     email = Column(String, unique=True, index=True, nullable=False)
-    hashed_password = Column(String, nullable=False)
-    blood_type = Column(Enum(BloodType), nullable=True)
-    role = Column(Enum(UserRole), default=UserRole.DONOR)
-    phone = Column(String, nullable=True)
-    last_donation_date = Column(Date, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    senha_hash = Column(String, nullable=False)
+    tipo_sanguineo = Column(Enum(TipoSanguineo), nullable=True)
+    perfil = Column(Enum(PerfilUsuario), default=PerfilUsuario.DOADOR)
+    telefone = Column(String, nullable=True)
+    data_ultima_doacao = Column(Date, nullable=True)
+    criado_em = Column(DateTime, default=datetime.utcnow)
 
-    appointments = relationship("Appointment", back_populates="donor")
-
-
-class Appointment(Base):
-    __tablename__ = "appointments"
-
-    id = Column(Integer, primary_key=True, index=True)
-    donor_id = Column(Integer, ForeignKey("users.id"))
-    scheduled_datetime = Column(DateTime, nullable=False)
-    location = Column(String, nullable=False)
-    status = Column(Enum(AppointmentStatus), default=AppointmentStatus.SCHEDULED)
-    notes = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    donor = relationship("User", back_populates="appointments")
+    agendamentos = relationship("Agendamento", back_populates="doador")
 
 
-class InventoryItem(Base):
-    __tablename__ = "inventory"
+class Agendamento(Base):
+    __tablename__ = "agendamentos"
 
     id = Column(Integer, primary_key=True, index=True)
-    blood_type = Column(Enum(BloodType), unique=True, nullable=False)
-    units_available = Column(Integer, default=0)
-    min_threshold = Column(Integer, default=10)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    doador_id = Column(Integer, ForeignKey("usuarios.id"))
+    data_hora = Column(DateTime, nullable=False)
+    local = Column(String, nullable=False)
+    status = Column(Enum(StatusAgendamento), default=StatusAgendamento.AGENDADO)
+    observacoes = Column(String, nullable=True)
+    criado_em = Column(DateTime, default=datetime.utcnow)
+
+    doador = relationship("Usuario", back_populates="agendamentos")
+
+
+class ItemEstoque(Base):
+    __tablename__ = "estoque"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tipo_sanguineo = Column(Enum(TipoSanguineo), unique=True, nullable=False)
+    unidades_disponiveis = Column(Integer, default=0)
+    minimo = Column(Integer, default=10)
+    atualizado_em = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

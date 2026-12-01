@@ -8,16 +8,16 @@ from sqlalchemy.orm import Session
 
 import models
 import schemas
-from database import engine, get_db, Base
+from database import motor, obter_bd, Base
 from auth import (
-    verify_password,
-    get_password_hash,
-    create_access_token,
-    get_current_user,
-    get_current_admin,
+    verificar_senha,
+    gerar_hash_senha,
+    criar_token_acesso,
+    obter_usuario_atual,
+    obter_admin_atual,
 )
 
-Base.metadata.create_all(bind=engine)
+Base.metadata.create_all(bind=motor)
 
 app = FastAPI(
     title="Sistema de Doação de Sangue",
@@ -36,185 +36,178 @@ app.add_middleware(
 )
 
 
+# Ao iniciar a API, cria o estoque inicial e a conta de administrador,
+# caso ainda não existam no banco.
 @app.on_event("startup")
-def seed_data():
-    db = next(get_db())
+def criar_dados_iniciais():
+    bd = next(obter_bd())
     try:
-        if not db.query(models.InventoryItem).first():
-            for bt in models.BloodType:
-                db.add(
-                    models.InventoryItem(
-                        blood_type=bt, units_available=20, min_threshold=10
+        if not bd.query(models.ItemEstoque).first():
+            for tipo in models.TipoSanguineo:
+                bd.add(
+                    models.ItemEstoque(
+                        tipo_sanguineo=tipo, unidades_disponiveis=20, minimo=10
                     )
                 )
-        if not db.query(models.User).filter(
-            models.User.role == models.UserRole.ADMIN
+        if not bd.query(models.Usuario).filter(
+            models.Usuario.perfil == models.PerfilUsuario.ADMIN
         ).first():
-            admin = models.User(
-                full_name="Administrador do Hemocentro",
+            admin = models.Usuario(
+                nome_completo="Admin - Hemocentro Rio",
                 email="admin@hemocentro.com",
-                hashed_password=get_password_hash("admin123"),
-                role=models.UserRole.ADMIN,
+                senha_hash=gerar_hash_senha("admin123"),
+                perfil=models.PerfilUsuario.ADMIN,
             )
-            db.add(admin)
-        db.commit()
+            bd.add(admin)
+        bd.commit()
     finally:
-        db.close()
+        bd.close()
 
 
 @app.get("/")
-def root():
-    return {"status": "ok", "mensagem": "API do Sistema de Doação de Sangue no ar"}
+def raiz():
+    return {"situacao": "ok", "mensagem": "API do Sistema de Doação de Sangue no ar"}
 
 
-# ---------------------------------------------------------------------------
-# Autenticação
-# ---------------------------------------------------------------------------
-
-@app.post("/auth/register", response_model=schemas.UserOut, tags=["Autenticação"])
-def register(user: schemas.UserCreate, db: Session = Depends(get_db)):
-    if db.query(models.User).filter(models.User.email == user.email).first():
+# Rotas de login e cadastro
+@app.post("/auth/cadastro", response_model=schemas.UsuarioSaida, tags=["Autenticação"])
+def cadastrar(dados: schemas.UsuarioCadastro, bd: Session = Depends(obter_bd)):
+    if bd.query(models.Usuario).filter(models.Usuario.email == dados.email).first():
         raise HTTPException(status_code=400, detail="E-mail já cadastrado")
-    new_user = models.User(
-        full_name=user.full_name,
-        email=user.email,
-        hashed_password=get_password_hash(user.password),
-        phone=user.phone,
-        blood_type=user.blood_type,
+    novo_usuario = models.Usuario(
+        nome_completo=dados.nome_completo,
+        email=dados.email,
+        senha_hash=gerar_hash_senha(dados.senha),
+        telefone=dados.telefone,
+        tipo_sanguineo=dados.tipo_sanguineo,
     )
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
-    return new_user
+    bd.add(novo_usuario)
+    bd.commit()
+    bd.refresh(novo_usuario)
+    return novo_usuario
 
 
 @app.post("/auth/login", response_model=schemas.Token, tags=["Autenticação"])
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = db.query(models.User).filter(models.User.email == form_data.username).first()
-    if not user or not verify_password(form_data.password, user.hashed_password):
+def entrar(formulario: OAuth2PasswordRequestForm = Depends(), bd: Session = Depends(obter_bd)):
+    usuario = bd.query(models.Usuario).filter(models.Usuario.email == formulario.username).first()
+    if not usuario or not verificar_senha(formulario.password, usuario.senha_hash):
         raise HTTPException(status_code=401, detail="E-mail ou senha inválidos")
-    token = create_access_token({"sub": user.email, "role": user.role.value})
+    token = criar_token_acesso({"sub": usuario.email, "perfil": usuario.perfil.value})
     return {"access_token": token, "token_type": "bearer"}
 
 
-@app.get("/auth/me", response_model=schemas.UserOut, tags=["Autenticação"])
-def read_me(current_user: models.User = Depends(get_current_user)):
-    return current_user
+@app.get("/auth/perfil", response_model=schemas.UsuarioSaida, tags=["Autenticação"])
+def ver_perfil(usuario_atual: models.Usuario = Depends(obter_usuario_atual)):
+    return usuario_atual
 
 
-# ---------------------------------------------------------------------------
-# Agendamentos
-# ---------------------------------------------------------------------------
-
-@app.post("/appointments", response_model=schemas.AppointmentOut, tags=["Agendamentos"])
-def create_appointment(
-    appt: schemas.AppointmentCreate,
-    current_user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+# Rotas de agendamento de doações
+@app.post("/agendamentos", response_model=schemas.AgendamentoSaida, tags=["Agendamentos"])
+def criar_agendamento(
+    dados: schemas.AgendamentoCadastro,
+    usuario_atual: models.Usuario = Depends(obter_usuario_atual),
+    bd: Session = Depends(obter_bd),
 ):
-    new_appt = models.Appointment(
-        donor_id=current_user.id,
-        scheduled_datetime=appt.scheduled_datetime,
-        location=appt.location,
-        notes=appt.notes,
+    novo_agendamento = models.Agendamento(
+        doador_id=usuario_atual.id,
+        data_hora=dados.data_hora,
+        local=dados.local,
+        observacoes=dados.observacoes,
     )
-    db.add(new_appt)
-    db.commit()
-    db.refresh(new_appt)
-    return new_appt
+    bd.add(novo_agendamento)
+    bd.commit()
+    bd.refresh(novo_agendamento)
+    return novo_agendamento
 
 
-@app.get("/appointments/me", response_model=List[schemas.AppointmentOut], tags=["Agendamentos"])
-def my_appointments(
-    current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)
+@app.get("/agendamentos/meus", response_model=List[schemas.AgendamentoSaida], tags=["Agendamentos"])
+def meus_agendamentos(
+    usuario_atual: models.Usuario = Depends(obter_usuario_atual), bd: Session = Depends(obter_bd)
 ):
     return (
-        db.query(models.Appointment)
-        .filter(models.Appointment.donor_id == current_user.id)
-        .order_by(models.Appointment.scheduled_datetime.desc())
+        bd.query(models.Agendamento)
+        .filter(models.Agendamento.doador_id == usuario_atual.id)
+        .order_by(models.Agendamento.data_hora.desc())
         .all()
     )
 
 
-@app.get("/appointments", response_model=List[schemas.AppointmentOut], tags=["Agendamentos"])
-def list_appointments(
-    status_filter: Optional[models.AppointmentStatus] = None,
-    admin: models.User = Depends(get_current_admin),
-    db: Session = Depends(get_db),
+@app.get("/agendamentos", response_model=List[schemas.AgendamentoSaida], tags=["Agendamentos"])
+def listar_agendamentos(
+    filtro_status: Optional[models.StatusAgendamento] = None,
+    admin: models.Usuario = Depends(obter_admin_atual),
+    bd: Session = Depends(obter_bd),
 ):
-    query = db.query(models.Appointment)
-    if status_filter:
-        query = query.filter(models.Appointment.status == status_filter)
-    return query.order_by(models.Appointment.scheduled_datetime).all()
+    consulta = bd.query(models.Agendamento)
+    if filtro_status:
+        consulta = consulta.filter(models.Agendamento.status == filtro_status)
+    return consulta.order_by(models.Agendamento.data_hora).all()
 
 
 @app.patch(
-    "/appointments/{appointment_id}/status",
-    response_model=schemas.AppointmentOut,
+    "/agendamentos/{agendamento_id}/status",
+    response_model=schemas.AgendamentoSaida,
     tags=["Agendamentos"],
 )
-def update_appointment_status(
-    appointment_id: int,
-    update: schemas.AppointmentStatusUpdate,
-    admin: models.User = Depends(get_current_admin),
-    db: Session = Depends(get_db),
+def atualizar_status_agendamento(
+    agendamento_id: int,
+    dados: schemas.AtualizacaoStatus,
+    admin: models.Usuario = Depends(obter_admin_atual),
+    bd: Session = Depends(obter_bd),
 ):
-    appt = db.query(models.Appointment).filter(models.Appointment.id == appointment_id).first()
-    if not appt:
+    agendamento = bd.query(models.Agendamento).filter(models.Agendamento.id == agendamento_id).first()
+    if not agendamento:
         raise HTTPException(status_code=404, detail="Agendamento não encontrado")
 
-    appt.status = update.status
+    agendamento.status = dados.status
 
-    # Quando uma doação é concluída, atualiza a data da última doação do
-    # doador e soma uma unidade ao estoque do respectivo tipo sanguíneo.
-    if update.status == models.AppointmentStatus.COMPLETED:
-        donor = db.query(models.User).filter(models.User.id == appt.donor_id).first()
-        if donor:
-            donor.last_donation_date = date.today()
-            if donor.blood_type:
-                inv = (
-                    db.query(models.InventoryItem)
-                    .filter(models.InventoryItem.blood_type == donor.blood_type)
+    # Doação concluída: registra a data da última doação do doador
+    # e soma 1 unidade ao estoque do tipo sanguíneo dele.
+    if dados.status == models.StatusAgendamento.CONCLUIDO:
+        doador = bd.query(models.Usuario).filter(models.Usuario.id == agendamento.doador_id).first()
+        if doador:
+            doador.data_ultima_doacao = date.today()
+            if doador.tipo_sanguineo:
+                item = (
+                    bd.query(models.ItemEstoque)
+                    .filter(models.ItemEstoque.tipo_sanguineo == doador.tipo_sanguineo)
                     .first()
                 )
-                if inv:
-                    inv.units_available += 1
+                if item:
+                    item.unidades_disponiveis += 1
 
-    db.commit()
-    db.refresh(appt)
-    return appt
-
-
-# ---------------------------------------------------------------------------
-# Estoque
-# ---------------------------------------------------------------------------
-
-@app.get("/inventory", response_model=List[schemas.InventoryOut], tags=["Estoque"])
-def get_inventory(db: Session = Depends(get_db)):
-    return db.query(models.InventoryItem).all()
+    bd.commit()
+    bd.refresh(agendamento)
+    return agendamento
 
 
-@app.get("/inventory/low-stock", response_model=List[schemas.InventoryOut], tags=["Estoque"])
-def low_stock(admin: models.User = Depends(get_current_admin), db: Session = Depends(get_db)):
-    items = db.query(models.InventoryItem).all()
-    return [i for i in items if i.units_available < i.min_threshold]
+# Rotas do estoque de sangue
+@app.get("/estoque", response_model=List[schemas.EstoqueSaida], tags=["Estoque"])
+def ver_estoque(bd: Session = Depends(obter_bd)):
+    return bd.query(models.ItemEstoque).all()
 
 
-@app.patch("/inventory/{blood_type}", response_model=schemas.InventoryOut, tags=["Estoque"])
-def update_inventory(
-    blood_type: models.BloodType,
-    update: schemas.InventoryUpdate,
-    admin: models.User = Depends(get_current_admin),
-    db: Session = Depends(get_db),
+@app.get("/estoque/baixo", response_model=List[schemas.EstoqueSaida], tags=["Estoque"])
+def estoque_baixo(admin: models.Usuario = Depends(obter_admin_atual), bd: Session = Depends(obter_bd)):
+    itens = bd.query(models.ItemEstoque).all()
+    return [i for i in itens if i.unidades_disponiveis < i.minimo]
+
+
+@app.patch("/estoque/{tipo_sanguineo}", response_model=schemas.EstoqueSaida, tags=["Estoque"])
+def atualizar_estoque(
+    tipo_sanguineo: models.TipoSanguineo,
+    dados: schemas.EstoqueAtualizacao,
+    admin: models.Usuario = Depends(obter_admin_atual),
+    bd: Session = Depends(obter_bd),
 ):
     item = (
-        db.query(models.InventoryItem)
-        .filter(models.InventoryItem.blood_type == blood_type)
+        bd.query(models.ItemEstoque)
+        .filter(models.ItemEstoque.tipo_sanguineo == tipo_sanguineo)
         .first()
     )
     if not item:
         raise HTTPException(status_code=404, detail="Tipo sanguíneo não encontrado")
-    item.units_available = update.units_available
-    db.commit()
-    db.refresh(item)
+    item.unidades_disponiveis = dados.unidades_disponiveis
+    bd.commit()
+    bd.refresh(item)
     return item

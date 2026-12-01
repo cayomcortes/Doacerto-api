@@ -1,45 +1,45 @@
-const API_URL = "http://localhost:8000";
+const URL_API = "http://localhost:8000";
 
-function getToken() {
+function obterToken() {
   return localStorage.getItem("token");
 }
 
-function setToken(token) {
+function salvarToken(token) {
   localStorage.setItem("token", token);
 }
 
-function clearToken() {
+function limparToken() {
   localStorage.removeItem("token");
 }
 
-function requireAuth() {
-  if (!getToken()) {
+function exigirLogin() {
+  if (!obterToken()) {
     window.location.href = "index.html";
   }
 }
 
-async function apiFetch(path, options = {}) {
-  const headers = options.headers || {};
-  const token = getToken();
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  if (options.body && !(options.body instanceof URLSearchParams)) {
-    headers["Content-Type"] = "application/json";
+async function requisicaoApi(caminho, opcoes = {}) {
+  const cabecalhos = opcoes.headers || {};
+  const token = obterToken();
+  if (token) cabecalhos["Authorization"] = `Bearer ${token}`;
+  if (opcoes.body && !(opcoes.body instanceof URLSearchParams)) {
+    cabecalhos["Content-Type"] = "application/json";
   }
 
-  let res;
+  let resposta;
   try {
-    res = await fetch(`${API_URL}${path}`, { ...options, headers });
+    resposta = await fetch(`${URL_API}${caminho}`, { ...opcoes, headers: cabecalhos });
   } catch (e) {
     throw new Error(
       "Não foi possível conectar à API. Verifique se o backend está rodando em " +
-        API_URL
+        URL_API
     );
   }
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || "Erro na requisição");
+  if (!resposta.ok) {
+    const erro = await resposta.json().catch(() => ({ detail: resposta.statusText }));
+    throw new Error(erro.detail || "Erro na requisição");
   }
-  if (res.status === 204) return null;
-  return res.json();
+  if (resposta.status === 204) return null;
+  return resposta.json();
 }

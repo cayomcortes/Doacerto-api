@@ -7,56 +7,56 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
-from database import get_db
+from database import obter_bd
 import models
 
-# Em produção, mova isto para uma variável de ambiente (ex.: os.environ["SECRET_KEY"])
-SECRET_KEY = "troque-esta-chave-em-producao-para-algo-seguro-e-aleatorio"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 8  # 8 horas
+# Em um sistema real, esta chave ficaria em uma variável de ambiente.
+CHAVE_SECRETA = "chave-secreta-do-projeto-doacerto"
+ALGORITMO = "HS256"
+MINUTOS_EXPIRACAO_TOKEN = 60 * 8  # 8 horas
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
-
-
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+contexto_senha = CryptContext(schemes=["bcrypt"], deprecated="auto")
+esquema_oauth2 = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 
-def get_password_hash(password: str) -> str:
-    return pwd_context.hash(password)
+def verificar_senha(senha_digitada: str, senha_hash: str) -> bool:
+    return contexto_senha.verify(senha_digitada, senha_hash)
 
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    to_encode = data.copy()
-    expire = datetime.utcnow() + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
-    to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+def gerar_hash_senha(senha: str) -> str:
+    return contexto_senha.hash(senha)
 
 
-def get_current_user(
-    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
-) -> models.User:
-    credentials_exception = HTTPException(
+def criar_token_acesso(dados: dict, validade: Optional[timedelta] = None) -> str:
+    conteudo = dados.copy()
+    expiracao = datetime.utcnow() + (validade or timedelta(minutes=MINUTOS_EXPIRACAO_TOKEN))
+    conteudo.update({"exp": expiracao})
+    return jwt.encode(conteudo, CHAVE_SECRETA, algorithm=ALGORITMO)
+
+
+def obter_usuario_atual(
+    token: str = Depends(esquema_oauth2), bd: Session = Depends(obter_bd)
+) -> models.Usuario:
+    erro_credenciais = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Não foi possível validar as credenciais",
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        email: str = payload.get("sub")
+        conteudo = jwt.decode(token, CHAVE_SECRETA, algorithms=[ALGORITMO])
+        email: str = conteudo.get("sub")
         if email is None:
-            raise credentials_exception
+            raise erro_credenciais
     except JWTError:
-        raise credentials_exception
+        raise erro_credenciais
 
-    user = db.query(models.User).filter(models.User.email == email).first()
-    if user is None:
-        raise credentials_exception
-    return user
+    usuario = bd.query(models.Usuario).filter(models.Usuario.email == email).first()
+    if usuario is None:
+        raise erro_credenciais
+    return usuario
 
 
-def get_current_admin(user: models.User = Depends(get_current_user)) -> models.User:
-    if user.role != models.UserRole.ADMIN:
+def obter_admin_atual(usuario: models.Usuario = Depends(obter_usuario_atual)) -> models.Usuario:
+    if usuario.perfil != models.PerfilUsuario.ADMIN:
         raise HTTPException(status_code=403, detail="Acesso restrito a administradores")
-    return user
+    return usuario

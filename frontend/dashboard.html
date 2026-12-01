@@ -6,49 +6,49 @@
 <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <h1>🩸 Doe Sangue — Painel do Doador</h1>
-    <button onclick="logout()">Sair</button>
+  <header class="barra-topo">
+    <h1>Doe Sangue — Painel do Doador</h1>
+    <button onclick="sair()">Sair</button>
   </header>
 
-  <div class="container">
-    <div class="grid">
-      <div class="card wide">
+  <div class="conteudo">
+    <div class="grade">
+      <div class="cartao largo">
         <h2>Meu perfil</h2>
-        <p id="profileInfo">Carregando...</p>
+        <p id="infoPerfil">Carregando...</p>
       </div>
 
-      <div class="card wide">
+      <div class="cartao largo">
         <h2>Agendar doação</h2>
         <label>Data e horário</label>
-        <input type="datetime-local" id="apptDatetime" />
+        <input type="datetime-local" id="agDataHora" />
         <label>Local</label>
-        <input type="text" id="apptLocation" placeholder="Ex.: Hemocentro Central" />
+        <input type="text" id="agLocal" placeholder="Ex.: Hemocentro Central" />
         <label>Observações (opcional)</label>
-        <textarea id="apptNotes" rows="2"></textarea>
-        <button class="primary" onclick="scheduleAppointment()">Agendar</button>
-        <div class="error" id="apptError"></div>
-        <div class="success" id="apptSuccess"></div>
+        <textarea id="agObservacoes" rows="2"></textarea>
+        <button class="principal" onclick="agendarDoacao()">Agendar</button>
+        <div class="erro" id="erroAgendamento"></div>
+        <div class="sucesso" id="sucessoAgendamento"></div>
       </div>
     </div>
 
-    <div class="card wide">
+    <div class="cartao largo">
       <h2>Meus agendamentos</h2>
       <table>
         <thead>
           <tr><th>Data</th><th>Local</th><th>Status</th><th>Observações</th></tr>
         </thead>
-        <tbody id="apptTableBody">
+        <tbody id="corpoTabelaAgendamentos">
           <tr><td colspan="4">Carregando...</td></tr>
         </tbody>
       </table>
     </div>
 
-    <div class="card wide">
+    <div class="cartao largo">
       <h2>Estoque atual do hemocentro</h2>
       <table>
         <thead><tr><th>Tipo</th><th>Unidades</th><th>Situação</th></tr></thead>
-        <tbody id="inventoryTableBody">
+        <tbody id="corpoTabelaEstoque">
           <tr><td colspan="3">Carregando...</td></tr>
         </tbody>
       </table>

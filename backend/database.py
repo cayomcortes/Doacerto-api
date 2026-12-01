@@ -2,19 +2,19 @@ from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
-SQLALCHEMY_DATABASE_URL = "sqlite:///./blood_donation.db"
+URL_BANCO_DE_DADOS = "sqlite:///./doacao_sangue.db"
 
-engine = create_engine(
-    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}
+motor = create_engine(
+    URL_BANCO_DE_DADOS, connect_args={"check_same_thread": False}
 )
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+SessaoLocal = sessionmaker(autocommit=False, autoflush=False, bind=motor)
 
 Base = declarative_base()
 
 
-def get_db():
-    db = SessionLocal()
+def obter_bd():
+    bd = SessaoLocal()
     try:
-        yield db
+        yield bd
     finally:
-        db.close()
+        bd.close()

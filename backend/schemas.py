@@ -3,65 +3,66 @@ from typing import Optional
 
 from pydantic import BaseModel, EmailStr
 
-from models import BloodType, UserRole, AppointmentStatus
+from models import TipoSanguineo, PerfilUsuario, StatusAgendamento
 
 
-class UserCreate(BaseModel):
-    full_name: str
+class UsuarioCadastro(BaseModel):
+    nome_completo: str
     email: EmailStr
-    password: str
-    phone: Optional[str] = None
-    blood_type: Optional[BloodType] = None
+    senha: str
+    telefone: Optional[str] = None
+    tipo_sanguineo: Optional[TipoSanguineo] = None
 
 
-class UserOut(BaseModel):
+class UsuarioSaida(BaseModel):
     id: int
-    full_name: str
+    nome_completo: str
     email: EmailStr
-    phone: Optional[str] = None
-    blood_type: Optional[BloodType] = None
-    role: UserRole
-    last_donation_date: Optional[date] = None
+    telefone: Optional[str] = None
+    tipo_sanguineo: Optional[TipoSanguineo] = None
+    perfil: PerfilUsuario
+    data_ultima_doacao: Optional[date] = None
 
     class Config:
         from_attributes = True
 
 
 class Token(BaseModel):
+    # Os nomes access_token e token_type seguem o padrão OAuth2 usado pelo FastAPI.
     access_token: str
     token_type: str
 
 
-class AppointmentCreate(BaseModel):
-    scheduled_datetime: datetime
-    location: str
-    notes: Optional[str] = None
+class AgendamentoCadastro(BaseModel):
+    data_hora: datetime
+    local: str
+    observacoes: Optional[str] = None
 
 
-class AppointmentOut(BaseModel):
+class AgendamentoSaida(BaseModel):
     id: int
-    donor_id: int
-    scheduled_datetime: datetime
-    location: str
-    status: AppointmentStatus
-    notes: Optional[str] = None
+    doador_id: int
+    data_hora: datetime
+    local: str
+    status: StatusAgendamento
+    observacoes: Optional[str] = None
 
     class Config:
         from_attributes = True
 
 
-class AppointmentStatusUpdate(BaseModel):
-    status: AppointmentStatus
+class AtualizacaoStatus(BaseModel):
+    status: StatusAgendamento
 
 
-class InventoryOut(BaseModel):
-    blood_type: BloodType
-    units_available: int
-    min_threshold: int
+class EstoqueSaida(BaseModel):
+    tipo_sanguineo: TipoSanguineo
+    unidades_disponiveis: int
+    minimo: int
 
     class Config:
         from_attributes = True
 
 
-class InventoryUpdate(BaseModel):
-    units_available: int
+class EstoqueAtualizacao(BaseModel):
+    unidades_disponiveis: int

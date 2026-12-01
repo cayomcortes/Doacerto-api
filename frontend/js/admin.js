@@ -1,106 +1,106 @@
-requireAuth();
+exigirLogin();
 
-const statusLabels = {
-  scheduled: "Agendado",
-  completed: "Concluído",
-  canceled: "Cancelado",
+const rotulosStatus = {
+  agendado: "Agendado",
+  concluido: "Concluído",
+  cancelado: "Cancelado",
 };
 
-function logout() {
-  clearToken();
+function sair() {
+  limparToken();
   window.location.href = "index.html";
 }
 
-function fmtDate(iso) {
+function formatarData(iso) {
   return new Date(iso).toLocaleString("pt-BR");
 }
 
-function showTab(tab) {
-  document.getElementById("tabAppointments").style.display = tab === "appointments" ? "block" : "none";
-  document.getElementById("tabInventory").style.display = tab === "inventory" ? "block" : "none";
-  document.querySelectorAll(".tabs a").forEach((a) => a.classList.remove("active"));
-  event.target.classList.add("active");
+function mostrarAba(aba) {
+  document.getElementById("abaAgendamentos").style.display = aba === "agendamentos" ? "block" : "none";
+  document.getElementById("abaEstoque").style.display = aba === "estoque" ? "block" : "none";
+  document.querySelectorAll(".abas a").forEach((a) => a.classList.remove("ativa"));
+  event.target.classList.add("ativa");
 }
 
-async function loadAppointments() {
-  const tbody = document.getElementById("apptTableBody");
-  const filter = document.getElementById("statusFilter").value;
-  const query = filter ? `?status_filter=${filter}` : "";
+async function carregarAgendamentos() {
+  const corpo = document.getElementById("corpoTabelaAgendamentos");
+  const filtro = document.getElementById("filtroStatus").value;
+  const consulta = filtro ? `?filtro_status=${filtro}` : "";
   try {
-    const appts = await apiFetch(`/appointments${query}`);
-    if (appts.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5">Nenhum agendamento encontrado.</td></tr>';
+    const agendamentos = await requisicaoApi(`/agendamentos${consulta}`);
+    if (agendamentos.length === 0) {
+      corpo.innerHTML = '<tr><td colspan="5">Nenhum agendamento encontrado.</td></tr>';
       return;
     }
-    tbody.innerHTML = appts
+    corpo.innerHTML = agendamentos
       .map((a) => {
-        const actions =
-          a.status === "scheduled"
-            ? `<button class="small-btn ok" onclick="updateStatus(${a.id}, 'completed')">Concluir</button>
-               <button class="small-btn danger" onclick="updateStatus(${a.id}, 'canceled')">Cancelar</button>`
+        const acoes =
+          a.status === "agendado"
+            ? `<button class="botao-pequeno confirmar" onclick="atualizarStatus(${a.id}, 'concluido')">Concluir</button>
+               <button class="botao-pequeno perigo" onclick="atualizarStatus(${a.id}, 'cancelado')">Cancelar</button>`
             : "-";
         return `<tr>
-          <td>#${a.donor_id}</td>
-          <td>${fmtDate(a.scheduled_datetime)}</td>
-          <td>${a.location}</td>
-          <td><span class="badge ${a.status}">${statusLabels[a.status]}</span></td>
-          <td>${actions}</td>
+          <td>#${a.doador_id}</td>
+          <td>${formatarData(a.data_hora)}</td>
+          <td>${a.local}</td>
+          <td><span class="etiqueta ${a.status}">${rotulosStatus[a.status]}</span></td>
+          <td>${acoes}</td>
         </tr>`;
       })
       .join("");
   } catch (e) {
-    tbody.innerHTML = `<tr><td colspan="5">${e.message}</td></tr>`;
+    corpo.innerHTML = `<tr><td colspan="5">${e.message}</td></tr>`;
   }
 }
 
-async function updateStatus(id, status) {
+async function atualizarStatus(id, status) {
   try {
-    await apiFetch(`/appointments/${id}/status`, {
+    await requisicaoApi(`/agendamentos/${id}/status`, {
       method: "PATCH",
       body: JSON.stringify({ status }),
     });
-    loadAppointments();
-    loadInventory();
+    carregarAgendamentos();
+    carregarEstoque();
   } catch (e) {
     alert(e.message);
   }
 }
 
-async function loadInventory() {
-  const tbody = document.getElementById("inventoryTableBody");
+async function carregarEstoque() {
+  const corpo = document.getElementById("corpoTabelaEstoque");
   try {
-    const items = await apiFetch("/inventory");
-    tbody.innerHTML = items
+    const itens = await requisicaoApi("/estoque");
+    corpo.innerHTML = itens
       .map((i) => {
-        const low = i.units_available < i.min_threshold;
+        const baixo = i.unidades_disponiveis < i.minimo;
         return `<tr>
-          <td>${i.blood_type}</td>
+          <td>${i.tipo_sanguineo}</td>
           <td>
-            <input type="number" min="0" value="${i.units_available}" id="units_${i.blood_type}" style="width:80px" />
+            <input type="number" min="0" value="${i.unidades_disponiveis}" id="unidades_${i.tipo_sanguineo}" style="width:80px" />
           </td>
-          <td>${i.min_threshold}</td>
-          <td><span class="badge ${low ? "low" : "ok"}">${low ? "Estoque baixo" : "Normal"}</span></td>
-          <td><button class="small-btn ok" onclick="saveInventory('${i.blood_type}')">Salvar</button></td>
+          <td>${i.minimo}</td>
+          <td><span class="etiqueta ${baixo ? "baixo" : "normal"}">${baixo ? "Estoque baixo" : "Normal"}</span></td>
+          <td><button class="botao-pequeno confirmar" onclick="salvarEstoque('${i.tipo_sanguineo}')">Salvar</button></td>
         </tr>`;
       })
       .join("");
   } catch (e) {
-    tbody.innerHTML = `<tr><td colspan="5">${e.message}</td></tr>`;
+    corpo.innerHTML = `<tr><td colspan="5">${e.message}</td></tr>`;
   }
 }
 
-async function saveInventory(bloodType) {
-  const value = parseInt(document.getElementById(`units_${bloodType}`).value, 10);
+async function salvarEstoque(tipoSanguineo) {
+  const valor = parseInt(document.getElementById(`unidades_${tipoSanguineo}`).value, 10);
   try {
-    await apiFetch(`/inventory/${encodeURIComponent(bloodType)}`, {
+    await requisicaoApi(`/estoque/${encodeURIComponent(tipoSanguineo)}`, {
       method: "PATCH",
-      body: JSON.stringify({ units_available: value }),
+      body: JSON.stringify({ unidades_disponiveis: valor }),
     });
-    loadInventory();
+    carregarEstoque();
   } catch (e) {
     alert(e.message);
   }
 }
 
-loadAppointments();
-loadInventory();
+carregarAgendamentos();
+carregarEstoque();
